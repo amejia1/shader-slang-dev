@@ -188,21 +188,25 @@ fn build_slang(
 ) {
     // Build the DXC staging target first, with a single-target build.
     //
-    // When slang builds DXC from source (macOS, and Linux without a
-    // prebuilt binary), the long `cmake --build` of the shared DXC build
-    // tree is one custom command whose outputs are consumed by several
-    // custom targets (copy-dxcompiler, copy-dxil, dxc_from_source). With
-    // Makefiles generators CMake embeds that recipe in every consumer's
-    // build.make, so a parallel `all` build runs the recipe once per
-    // consumer, i.e. several `cmake --build` processes in the same DXC
-    // build tree at once. The concurrent makes corrupt tablegen outputs
-    // (a `.tmp` file is deleted before the `copy_if_different` step sees
-    // it) and fail the build. Building one consumer target first runs the
-    // recipe exactly once; the full build below then finds the outputs
-    // up to date.
+    // When slang builds DXC from source (macOS, and Linux x86_64 when the
+    // prebuilt binary needs a newer GLIBC), the long `cmake --build` of the
+    // shared DXC build tree is one custom command whose outputs are
+    // consumed by several custom targets (copy-dxcompiler, copy-dxil,
+    // dxc_from_source). With Makefiles generators CMake embeds that recipe
+    // in every consumer's build.make, so a parallel `all` build runs the
+    // recipe once per consumer, i.e. several `cmake --build` processes in
+    // the same DXC build tree at once. The concurrent makes corrupt
+    // tablegen outputs (a `.tmp` file is deleted before the
+    // `copy_if_different` step sees it) and fail the build. Building one
+    // consumer target first runs the recipe exactly once; the full build
+    // below then finds the outputs up to date.
+    //
+    // Some configurations define no DXC targets at all (non-x86_64 Linux
+    // without an explicit source build): the single-target build fails
+    // with "No rule to make target" and is skipped.
     let mut dxc_stage_config = new_cmake_config(source_dir, build_dir, slang_version);
     dxc_stage_config.build_target("copy-dxcompiler");
-    run_cmake_build(&mut dxc_stage_config);
+    build_dxc_staging_target(&mut dxc_stage_config, build_dir);
 
     let mut cmake_config = new_cmake_config(source_dir, build_dir, slang_version);
     cmake_config.no_build_target(true);
@@ -249,6 +253,40 @@ fn write_layout_marker(artifact_root: &Path) {
             artifact_root.display()
         )
     });
+}
+
+/// Build the `copy-dxcompiler` staging target (which drags in the full DXC
+/// build) with a single-target build, so the recipe embedded in every
+/// consumer's build.make runs exactly once; the subsequent full build finds
+/// the outputs up to date.
+///
+/// If the target does not exist in the configured tree (configurations that
+/// define no DXC targets at all, such as non-x86_64 Linux without an
+/// explicit source build), skip: there is nothing to stage, and the full
+/// build runs without DXC.
+fn build_dxc_staging_target(cmake_config: &mut CmakeConfig, build_dir: &Path) {
+    let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        cmake_config.build();
+    }));
+    if attempt.is_err() {
+        if dxc_staging_target_missing(build_dir) {
+            return;
+        }
+        // A real build failure: retry once, resuming the incremental build.
+        cmake_config.build();
+    }
+}
+
+/// Whether the configured build tree defines the `copy-dxcompiler` target.
+/// The Makefiles and Visual Studio generators create a
+/// `CMakeFiles/<target>.dir` directory per target at configure time; the
+/// Ninja generator creates no such directory, but its custom commands are
+/// race-free, so skipping the pre-step there is harmless.
+fn dxc_staging_target_missing(build_dir: &Path) -> bool {
+    !build_dir
+        .join("CMakeFiles")
+        .join("copy-dxcompiler.dir")
+        .is_dir()
 }
 
 /// Retry once on failure. The second attempt reconfigures and resumes the
