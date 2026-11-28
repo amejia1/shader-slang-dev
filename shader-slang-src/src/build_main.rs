@@ -155,15 +155,7 @@ fn artifacts_complete(
         .all(|plugin| has_plugin_shared(plugin_dir, plugin, exts))
 }
 
-/// Configure and build slang, then install it with the release-tarball layout.
-fn build_slang(
-    source_dir: &Path,
-    build_dir: &Path,
-    artifact_root: &Path,
-    bin_dir: &Path,
-    lib_dir: &Path,
-    slang_version: &str,
-) {
+fn new_cmake_config(source_dir: &Path, build_dir: &Path, slang_version: &str) -> CmakeConfig {
     let mut cmake_config = CmakeConfig::new(source_dir);
     cmake_config
         .out_dir(build_dir.parent().expect("build dir has no parent"))
@@ -181,8 +173,39 @@ fn build_slang(
         // Git metadata is deliberately absent from the vendored sources, so
         // provide the release values that CMake otherwise derives from tags.
         .define("SLANG_VERSION_NUMERIC", slang_version)
-        .define("SLANG_VERSION_FULL", slang_version)
-        .no_build_target(true);
+        .define("SLANG_VERSION_FULL", slang_version);
+    cmake_config
+}
+
+/// Configure and build slang, then install it with the release-tarball layout.
+fn build_slang(
+    source_dir: &Path,
+    build_dir: &Path,
+    artifact_root: &Path,
+    bin_dir: &Path,
+    lib_dir: &Path,
+    slang_version: &str,
+) {
+    // Build the DXC staging target first, with a single-target build.
+    //
+    // When slang builds DXC from source (macOS, and Linux without a
+    // prebuilt binary), the long `cmake --build` of the shared DXC build
+    // tree is one custom command whose outputs are consumed by several
+    // custom targets (copy-dxcompiler, copy-dxil, dxc_from_source). With
+    // Makefiles generators CMake embeds that recipe in every consumer's
+    // build.make, so a parallel `all` build runs the recipe once per
+    // consumer, i.e. several `cmake --build` processes in the same DXC
+    // build tree at once. The concurrent makes corrupt tablegen outputs
+    // (a `.tmp` file is deleted before the `copy_if_different` step sees
+    // it) and fail the build. Building one consumer target first runs the
+    // recipe exactly once; the full build below then finds the outputs
+    // up to date.
+    let mut dxc_stage_config = new_cmake_config(source_dir, build_dir, slang_version);
+    dxc_stage_config.build_target("copy-dxcompiler");
+    run_cmake_build(&mut dxc_stage_config);
+
+    let mut cmake_config = new_cmake_config(source_dir, build_dir, slang_version);
+    cmake_config.no_build_target(true);
 
     run_cmake_build(&mut cmake_config);
     run_cmake_install(build_dir, artifact_root);
@@ -228,8 +251,9 @@ fn write_layout_marker(artifact_root: &Path) {
     });
 }
 
-/// Retry once to recover from known parallel-build races in the old DXC
-/// sub-build on macOS. The second attempt resumes the incremental build.
+/// Retry once on failure. The second attempt reconfigures and resumes the
+/// incremental CMake build, recovering from transient failures (network
+/// hiccups during fetches, flaky toolchain steps).
 fn run_cmake_build(cmake_config: &mut CmakeConfig) {
     let first_attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         cmake_config.build();
