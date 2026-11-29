@@ -13,7 +13,11 @@ use std::process::Command;
 const EXPECTED_SLANG_VERSION: &str = "2026.22";
 
 fn slangc_path() -> PathBuf {
-    let name = if cfg!(windows) { "slangc.exe" } else { "slangc" };
+    let name = if cfg!(windows) {
+        "slangc.exe"
+    } else {
+        "slangc"
+    };
     shader_slang_src::artifact_root().join("bin").join(name)
 }
 
