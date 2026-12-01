@@ -13,10 +13,10 @@ jobs:
         include:
           - arch: x86_64
             runs-on: windows-latest
-            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.22.1/slang-2026.22.1-windows-x86_64.tar.gz
+            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.23/slang-2026.23-windows-x86_64.tar.gz
           - arch: aarch64
             runs-on: windows-11-arm
-            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.22.1/slang-2026.22.1-windows-aarch64.tar.gz
+            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.23/slang-2026.23-windows-aarch64.tar.gz
     runs-on: ${{ matrix.runs-on }}
     steps:
       - name: Check out repository

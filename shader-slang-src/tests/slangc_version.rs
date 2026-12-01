@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 /// Version the vendored shader-slang source is expected to report.
-const EXPECTED_SLANG_VERSION: &str = "2026.22.1";
+const EXPECTED_SLANG_VERSION: &str = "2026.23";
 
 fn slangc_path() -> PathBuf {
     let name = if cfg!(windows) {
