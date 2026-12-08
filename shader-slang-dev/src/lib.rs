@@ -29,13 +29,63 @@
 //! cargo run --features vendored --bin shader-slang-dev-installer -- /opt/slang
 //! ```
 //!
-//! Typical use is from another crate's `build.rs`:
+//! # Compiling shaders to SPIR-V
+//!
+//! A typical use is from another crate's `build.rs`: compile the crate's
+//! Slang sources with the located [`slangc`] and embed the SPIR-V output in
+//! the crate. Given a compute shader in `shaders/scale.slang`:
+//!
+//! ```slang
+//! // Doubles every element of an input buffer. Vulkan/SPIR-V bindings are
+//! // assigned automatically, in declaration order.
+//! StructuredBuffer<float> input;
+//! RWStructuredBuffer<float> output;
+//!
+//! [shader("compute")]
+//! [numthreads(64, 1, 1)]
+//! void main(uint3 tid : SV_DispatchThreadID) {
+//!     output[tid.x] = input[tid.x] * 2.0;
+//! }
+//! ```
+//!
+//! compile it from the crate's `build.rs`:
 //!
 //! ```no_run
-//! let slangc = shader_slang_dev::slangc();
-//! // Compile shaders with the located slangc:
-//! //   std::process::Command::new(&slangc).arg("shader.slang").status().unwrap();
-//! // Link against the located libraries, or compile against the headers:
+//! // build.rs
+//! use std::{path::Path, process::Command};
+//!
+//! fn main() {
+//!     let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR is set in build scripts");
+//!     let shader = Path::new("shaders").join("scale.slang");
+//!     let spirv = Path::new(&out_dir).join("scale.spv");
+//!
+//!     // Recompile whenever the shader changes.
+//!     println!("cargo:rerun-if-changed={}", shader.display());
+//!
+//!     // `-target spirv` selects the SPIR-V output; `-profile glsl_450`
+//!     // selects a broadly compatible language profile.
+//!     let status = Command::new(shader_slang_dev::slangc())
+//!         .arg(&shader)
+//!         .arg("-o")
+//!         .arg(&spirv)
+//!         .args(["-target", "spirv", "-profile", "glsl_450"])
+//!         .status()
+//!         .expect("failed to run slangc");
+//!     assert!(status.success(), "slangc failed compiling {}", shader.display());
+//! }
+//! ```
+//!
+//! and embed the compiled module in the crate:
+//!
+//! ```rust,ignore
+//! const SCALE_SPIRV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/scale.spv"));
+//! ```
+//!
+//! `SCALE_SPIRV` holds the SPIR-V module code; pass it to the graphics API's
+//! shader-module creation call. The other accessors locate the rest of the
+//! installation for linking or compiling against it:
+//!
+//! ```no_run
 //! let _lib_dir = shader_slang_dev::lib_dir();      // `-L <dir>` or `cargo::rustc-link-search=[KIND=]<dir>` in cargo build script.
 //! let _include_dir = shader_slang_dev::include_dir(); // `-I <dir>`
 //! ```
