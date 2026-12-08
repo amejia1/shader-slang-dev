@@ -1,5 +1,10 @@
 # shader-slang-dev
 
+[![Latest version](https://img.shields.io/crates/v/shader-slang-dev.svg)](https://crates.io/crates/shader-slang-dev)
+[![Documentation](https://docs.rs/shader-slang-dev/badge.svg)](https://docs.rs/shader-slang-dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/amejia1/shader-slang-dev/blob/main/LICENSE-MIT)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/amejia1/shader-slang-dev/blob/main/LICENSE-APACHE)
+
 Rust crates for locating an installed [shader-slang](https://github.com/shader-slang/slang)
 toolchain or building it entirely from vendored source.
 
