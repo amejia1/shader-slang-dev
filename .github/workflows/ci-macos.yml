@@ -13,10 +13,10 @@ jobs:
         include:
           - arch: x86_64
             runs-on: macos-15-intel
-            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.23/slang-2026.23-macos-x86_64.tar.gz
+            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.23.1/slang-2026.23.1-macos-x86_64.tar.gz
           - arch: aarch64
             runs-on: macos-latest
-            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.23/slang-2026.23-macos-aarch64.tar.gz
+            dist-url: https://github.com/shader-slang/slang/releases/download/v2026.23.1/slang-2026.23.1-macos-aarch64.tar.gz
     runs-on: ${{ matrix.runs-on }}
     steps:
       - name: Check out repository
