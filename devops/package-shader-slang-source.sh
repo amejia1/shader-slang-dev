@@ -15,7 +15,7 @@ if [ "$#" -gt 0 ]; then
     exit 2
 fi
 
-tag=v2026.24
+tag=v2026.24.1
 release=${tag#v}
 
 script_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
